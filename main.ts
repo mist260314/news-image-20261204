@@ -16,6 +16,18 @@ if (srcBuf.length === 0) throw new Error('entry.png is empty, refusing to submit
 // The front page must be a real PNG: check the 8-byte signature before copying.
 const pngSig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 if (!srcBuf.subarray(0, 8).equals(pngSig)) throw new Error('entry.png is not a PNG file');
+// The competition requires a 1024x1024 image no larger than 1 MiB: read the
+// PNG IHDR chunk (width at byte 16, height at byte 20, big-endian) and the
+// file size, and refuse to submit an out-of-spec image.
+if (srcBuf.length < 33) throw new Error('entry.png is too short to hold a PNG IHDR');
+const width = srcBuf.readUInt32BE(16);
+const height = srcBuf.readUInt32BE(20);
+if (width !== 1024 || height !== 1024) {
+  throw new Error(`entry.png must be 1024x1024, got ${width}x${height}`);
+}
+if (srcBuf.length > 1048576) {
+  throw new Error(`entry.png exceeds the 1 MiB limit: ${srcBuf.length} bytes`);
+}
 mkdirSync(outDir, { recursive: true });
 const dest = join(outDir, 'entry.png');
 copyFileSync(src, dest);
